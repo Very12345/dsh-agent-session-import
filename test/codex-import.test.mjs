@@ -243,6 +243,10 @@ test('Codex compaction boundaries become DSH compaction events without dropping 
  assert.equal(starts.length, 1);
  assert.equal(summaries.length, 1);
  assert.equal(starts[0].data.compactionId, summaries[0].data.compactionId);
+ // v4 requires an explicit turn on compaction/start; these boundaries sit
+ // after the last turn/end, so the owning turn is null rather than absent.
+ assert.equal(starts[0].data.turn, null);
+ assert.ok('turn' in starts[0].data);
  // Only events older than the boundary are shadowed.
  const shadowed = summaries[0].data.shadowedSeqs;
  assert.ok(shadowed.length > 0);

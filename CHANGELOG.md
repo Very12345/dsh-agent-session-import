@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.3.1-very12345.1 — personal fork
+
+- Write `turn: null` on imported `compaction/start` events. DSH's v4 format validates the field as a non-negative safe integer or null; omitting it failed the same check as a bad value, so the whole log was reported corrupt (`compaction turn must be a non-negative safe integer`) and the session refused to load. The boundary is emitted after the last `turn/end`, so no turn owns it.
+- Sessions imported before this version keep the bad field until repaired; rewriting the affected line restores them without touching any other entry.
+
 ## 0.3.0-very12345.1 — personal fork
 
 - Reuse Codex's own context boundaries. Codex records each completed compaction as a `compacted` rollout line carrying the surviving replacement history and a window number; the importer now reads the newest one and emits a matching DSH `compaction/start` + `compaction/summary` pair.
