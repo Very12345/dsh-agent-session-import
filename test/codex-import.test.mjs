@@ -247,11 +247,21 @@ test('Codex compaction boundaries become DSH compaction events without dropping 
  // after the last turn/end, so the owning turn is null rather than absent.
  assert.equal(starts[0].data.turn, null);
  assert.ok('turn' in starts[0].data);
- // Only events older than the boundary are shadowed.
+ // The span must be an exact contiguous slice of the model-visible surface:
+ // the appended nodes of the five surface event types, in log order.
+ const SURFACE = new Set(['system/message', 'user/message', 'developer/message', 'assistant/message', 'tool/result']);
+ const surface = plan.events
+  .filter(e => e.surfaceOp === 'append' && SURFACE.has(e.type))
+  .map(e => e.seq);
  const shadowed = summaries[0].data.shadowedSeqs;
  assert.ok(shadowed.length > 0);
- const early = plan.events.filter(e => e.time < 3_000 && (e.type === 'user/message' || e.type === 'assistant/message'));
- assert.deepEqual(shadowed, early.map(e => e.seq));
+ const from = surface.indexOf(shadowed[0]);
+ const to = surface.indexOf(shadowed[shadowed.length - 1]);
+ assert.ok(from >= 0 && to >= from, 'span endpoints must be on the surface');
+ assert.deepEqual(surface.slice(from, to + 1), shadowed);
+ assert.deepEqual(summaries[0].data.shadowedRange, { start: shadowed[0], end: shadowed[shadowed.length - 1] });
+ // The compaction is closed, so no dangling start is left in the log.
+ assert.equal(plan.events.filter(e => e.type === 'compaction/end').length, 1);
  assert.match(summaries[0].data.summary[0].text, /<compacted-summary>/);
 });
 
