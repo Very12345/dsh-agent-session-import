@@ -47,16 +47,27 @@ try {
  const prefix=process.env.DSH_TEST_EXPOSE_INTERNALS==='1'?['--expose-internals']:[];
  child=spawn(executable,[...prefix,cli,'--profile','web','--port','0','--no-open'],{env,cwd:base,windowsHide:true,stdio:['ignore','pipe','pipe']});
  const capture=data=>output=(output+String(data)).slice(-200000);child.stdout.on('data',capture);child.stderr.on('data',capture);
- let origin;const deadline=Date.now()+30000;
+ let headers={},origin;const deadline=Date.now()+30000;
  while(Date.now()<deadline&&child.exitCode===null){
-  for(const match of output.matchAll(/https?:\/\/(?:127\.0\.0\.1|localhost):\d+/g)){
-   try{const r=await fetch(match[0]+'/fixture/workspaces',{signal:AbortSignal.timeout(500)});if(r.ok){origin=match[0];break;}}catch{}
-  }
+  const match=output.match(/dsh web: (http:\/\/127\.0\.0\.1:\d+\/[^\s]+)/);
+  if(match)try{
+   const url=new URL(match[1]);
+   const login=await fetch(url,{redirect:'manual',signal:AbortSignal.timeout(2000)});
+   headers={cookie:login.headers.getSetCookie().map(c=>c.split(';')[0]).join('; ')};
+   await login.body?.cancel();
+   const response=await fetch(url.origin+'/fixture/workspaces',{headers,signal:AbortSignal.timeout(1500)});
+   if(response.ok)origin=url.origin;
+   await response.body?.cancel();
+  }catch{}
   if(origin)break;await new Promise(resolve=>setTimeout(resolve,150));
  }
  assert.ok(origin,'Fixture host failed: '+output.replace(/([?&]token=)[^\s]+/gi,'$1[redacted]').slice(-1800));
+ // A custom request header must not substitute for host authentication.
+ const anonymous=await fetch(origin+'/session-import/list',{method:'POST',headers:{'content-type':'application/json','x-dsh-agent-session-import':'1'},body:'{}'});
+ assert.ok([401,403].includes(anonymous.status));
+ await anonymous.body?.cancel();
  async function rpc(endpoint,input){
-  const response=await fetch(origin+'/session-import/'+endpoint,{method:'POST',headers:{'content-type':'application/json','x-dsh-agent-session-import':'1'},body:JSON.stringify(input),signal:AbortSignal.timeout(10000)});
+  const response=await fetch(origin+'/session-import/'+endpoint,{method:'POST',headers:{...headers,'content-type':'application/json','x-dsh-agent-session-import':'1'},body:JSON.stringify(input),signal:AbortSignal.timeout(10000)});
   const data=await response.json();assert.equal(data.ok,true,JSON.stringify(data.error));return data.value;
  }
  const listing=await rpc('list',{refresh:true}),codexRows=listing.sources.find(row=>row.id==='codex').conversations;
@@ -81,6 +92,8 @@ try {
    const search=page.getByPlaceholder(/搜索标题或项目|Search title or project/);
    await search.evaluate(element=>{Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(element,'Fixture project');element.dispatchEvent(new Event('input',{bubbles:true}));});
    await group.waitFor({timeout:5000});
+   await page.getByText(/^(含已归档|Include archived)$/).first().dispatchEvent('click');
+   await group.locator('.ci-row').nth(3).waitFor();
    const groupSelector=group.locator('.ci-group-check input, .ci-group-check [role=checkbox]').first();
    await groupSelector.dispatchEvent('click');
    assert.equal(await group.locator('.ci-row[aria-checked="true"]').count(),3);
@@ -93,7 +106,7 @@ try {
  const started=await rpc('import',{items:ids.map(id=>({source:'codex',id})),options:{mode:'compatible'}});
  let status;for(let i=0;i<60;i++){status=await rpc('status',{jobId:started.jobId});if(status.state!=='running')break;await new Promise(resolve=>setTimeout(resolve,100));}
  assert.equal(status.state,'done');assert.equal(status.results.filter(row=>row.ok).length,3,JSON.stringify(status.results));
- const workspaces=await(await fetch(origin+'/fixture/workspaces')).json();
+ const workspaces=await(await fetch(origin+'/fixture/workspaces',{headers})).json();
  const workspace=workspaces.find(row=>path.resolve(row.path)===path.resolve(project));
  assert.ok(workspace,JSON.stringify(workspaces));assert.equal(workspace.title,'Fixture project');assert.equal(workspace.sessionIds.length,3);
  assert.deepEqual(status.results.map(row=>row.title).sort(),['Fixture title 0','Fixture title 1','Fixture title 2']);

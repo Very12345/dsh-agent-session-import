@@ -47,7 +47,8 @@ import { ROUTE_PREFIX } from './runtime.js';
         cache: 'no-store',
       });
       if (!response.ok) {
-        const detail = await response.text().catch(() => '');
+        const failure = await response.json().catch(() => null);
+        const detail = typeof failure?.error?.message === 'string' ? failure.error.message : '';
         throw new Error(`HTTP ${response.status}${detail === '' ? '' : `: ${detail.slice(0, 200)}`}`);
       }
       let body;

@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.3.8-very12345.1
+
+- Use the authenticated WebServer route on DSH 0.3 and retain the legacy Connection check on 0.2.
+- Report source scan errors without attributing them to Cursor and wrap long errors in the source rail.
+- Exercise authenticated import, project selection and archived conversations with disposable fixtures.
+
 ## 0.3.1-very12345.1 — personal fork
 
 - Write `turn: null` on imported `compaction/start` events. DSH's v4 format validates the field as a non-negative safe integer or null; omitting it failed the same check as a bad value, so the whole log was reported corrupt (`compaction turn must be a non-negative safe integer`) and the session refused to load. The boundary is emitted after the last `turn/end`, so no turn owns it.

@@ -62,7 +62,7 @@ export const CSS = [
       '.ci-badge.warn{color:var(--dsw-alias-state-warning-primary,#c98a00);border-color:currentColor}',
       '.ci-foot{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}',
       '.ci-empty{padding:40px 16px;text-align:center;font-size:13px;line-height:20px;color:var(--dsw-alias-label-tertiary,#8a919c)}',
-      '.ci-error{padding:14px 16px;border-radius:10px;border:0.5px solid var(--dsw-alias-state-error-primary,#d93026);background:rgba(217,48,38,.06);font-size:13px;line-height:20px}',
+      '.ci-error{overflow-wrap:anywhere;white-space:normal;padding:14px 16px;border-radius:10px;border:0.5px solid var(--dsw-alias-state-error-primary,#d93026);background:rgba(217,48,38,.06);font-size:13px;line-height:20px}',
       '.ci-progress-wrap{display:flex;flex-direction:column;gap:8px;width:100%;min-width:0;box-sizing:border-box}',
       '.ci-progress{height:6px;border-radius:3px;background:var(--dsw-alias-bg-l3,#e9eaee);overflow:hidden}',
       '.ci-progress-inner{height:100%;border-radius:3px;background:var(--dsw-alias-state-business-primary,#4d6bfe);transition:width .25s ease}',
