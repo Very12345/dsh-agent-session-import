@@ -70,7 +70,7 @@ To uninstall: **Plugins → the plugin → Uninstall**. Uninstalling does not de
   - **Resume-safe**: Flatten visible reasoning summaries and tool calls/results to plain text; long content may be truncated.
 - One source conversation becomes one DSH session, restoring the original project directory when possible (falling back to the user's home directory when it no longer exists).
 - Session titles and message counts are written into the DSH projection cache, so imported sessions are visible in the sidebar immediately.
-- Imported records are stored in `$DSH_HOME/session-import/imported.json`; re-importing shows a badge, and the list refreshes after an import finishes.
+- Imported records are stored in `$DSH_HOME/session-import/imported.json`; re-importing shows a badge, and the list refreshes after an import finishes. If the target DSH session has been deleted, the source conversation is no longer marked as imported and returns to the default "unimported" view so it can be imported again.
 
 ## UI preview
 

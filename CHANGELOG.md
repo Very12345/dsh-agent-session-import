@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3.9-very12345.1
+
+- Do not treat a durable import record as "already imported" when its DSH session has been deleted. The default unimported view previously hid those source conversations forever, so they could not be selected for import again. The importer now checks each target session through `sessionPersistence.stat()`; a transient check failure still preserves the imported badge to avoid accidental duplicates.
+
 ## 0.3.8-very12345.1
 
 - Use the authenticated WebServer route on DSH 0.3 and retain the legacy Connection check on 0.2.

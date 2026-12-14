@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { mkdtempSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
@@ -49,5 +49,47 @@ test('import rejects an empty selection before touching persistence', async () =
     assert.equal(result.error.code, 'bad-request');
   } finally {
     restore();
+  }
+});
+
+test('list treats imports whose DSH session was deleted as unimported', async () => {
+  const previous = process.env.DSH_HOME;
+  const home = mkdtempSync(join(tmpdir(), 'dsh-import-service-'));
+  process.env.DSH_HOME = home;
+  try {
+    mkdirSync(join(home, 'session-import'), { recursive: true });
+    writeFileSync(join(home, 'session-import', 'imported.json'), JSON.stringify({
+      'codex:stale': { sessionId: 'session-stale' },
+      'codex:live': { sessionId: 'session-live' },
+      'codex:error': { sessionId: 'session-error' },
+    }));
+    const logger = { info() {}, warn() {} };
+    const persistence = {
+      async stat(id) {
+        if (id === 'session-error') throw new Error('temporary backend failure');
+        return id === 'session-live' ? { header: {} } : undefined;
+      },
+    };
+    const service = new ImportService({
+      logger,
+      get(name) { return name === 'sessionPersistence' ? persistence : undefined; },
+    });
+    const conversations = ['stale', 'live', 'error'].map((id) => ({ source: 'codex', id, title: id }));
+    service.scanner.scan = {
+      sources: [{ id: 'codex', label: 'Codex', description: '', available: true, location: '', error: null, conversations }],
+      error: null,
+    };
+    service.scanner.scanAt = Date.now();
+
+    const result = await service.handle('list', {});
+    assert.equal(result.ok, true);
+    const rows = new Map(result.value.sources[0].conversations.map((row) => [row.id, row]));
+    assert.equal(rows.get('stale').importedSessionId, null);
+    assert.equal(rows.get('live').importedSessionId, 'session-live');
+    assert.equal(rows.get('error').importedSessionId, 'session-error');
+  } finally {
+    if (previous === undefined) delete process.env.DSH_HOME;
+    else process.env.DSH_HOME = previous;
+    rmSync(home, { recursive: true, force: true });
   }
 });
